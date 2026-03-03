@@ -8,6 +8,8 @@ from .serializers import ProductWithReviewsSerializer, CategoryWithCountSerialzi
 from django.db.models import Count
 from django.db import transaction
 from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveUpdateDestroyAPIView
+from rest_framework.permissions import IsAuthenticated
+from .permissions import IsModerator
 
 
 class CategoryListCreateAPIView(ListCreateAPIView):
@@ -44,11 +46,15 @@ class CategoryDetailAPIView(RetrieveUpdateDestroyAPIView):
 
 class ProductListCreateAPIView(ListCreateAPIView):
     queryset = Product.objects.all()
+    serializer_class = ProductSerializer
 
-    def get_serializer_class(self):
-        if self.request.method == 'POST':
-            return ProductValidateSerializer
-        return ProductSerializer
+    def get_permissions(self):
+        # Если POST — разрешён только не-модератору (например, администратору)
+        if self.request.method == "POST":
+            # можно оставить только IsAuthenticated() или заменить:
+            return [IsAuthenticated()]
+        # Для остальных методов — модератор и выше
+        return [IsModerator()]
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
