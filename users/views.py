@@ -8,6 +8,10 @@ from rest_framework.authtoken.models import Token
 from .models import ConfirmationCode
 from rest_framework.views import APIView
 import random
+from rest_framework_simplejwt.views import TokenObtainPairView
+from .token import CustomTokenObtainPairSerializer
+from .models import CustomUser
+
 
 
 class AuthorizationAPIView(APIView):
@@ -102,3 +106,31 @@ def confirm_user_api_view(request):
         serializer.save()
         return Response({"detail": "Пользователь подтвержден и активирован"}, status=status.HTTP_200_OK)
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class CustomTokenObtainPairView(TokenObtainPairView):
+    serializer_class = CustomTokenObtainPairSerializer
+    from .models import ConfirmationCode, CustomUser
+
+class RegistrationAPIView(APIView):
+    def post(self, request):
+        serializer = UserCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        username = serializer.validated_data.get('username')
+        password = serializer.validated_data.get('password')
+        birthdate = serializer.validated_data.get('birthdate')
+
+        user = CustomUser.objects.create_user(
+            username=username,
+            password=password,
+            birthdate=birthdate,
+            is_active=False
+        )
+
+        code = ''.join([str(random.randint(0, 9)) for _ in range(6)])
+        ConfirmationCode.objects.create(user=user, code=code)
+
+        return Response(
+            {'user_id': user.id, 'detail': 'Пользователь создан. Проверьте код подтверждения.'},
+            status=status.HTTP_201_CREATED
+        )
